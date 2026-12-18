@@ -75,6 +75,7 @@ export default function GameApp() {
 
   // The flight sim doesn't advance while paused, so this snapshot can't go stale.
   const stats = phase === 'paused' ? getGame()?.sessionStats() : null;
+  const km = (stats?.distance ?? 0) / 1000;
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#06090f]">
@@ -100,10 +101,11 @@ export default function GameApp() {
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-sm animate-fade-in">
           <div className="glass-strong mx-4 w-full max-w-sm rounded-3xl p-8 text-center">
             <div className="mb-1 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">Paused</div>
-            <h2 className="font-display mb-5 text-3xl font-extrabold tracking-tight">BRICKFLY</h2>
+            <h2 className="font-display mb-2 text-3xl font-extrabold tracking-tight">BRICKFLY</h2>
+            <p className="mb-3 text-xs text-white/50">This session</p>
             {stats && (
               <div className="mb-6 grid grid-cols-3 gap-2">
-                <PauseStat label="Flown" value={(stats.distance / 1000).toFixed(1)} unit="km" />
+                <PauseStat label="Flown" value={km.toFixed(km < 999.95 ? 1 : 0)} unit="km" />
                 <PauseStat label="Top speed" value={String(Math.round(stats.topSpeed))} />
                 <PauseStat
                   label="Landmarks"
