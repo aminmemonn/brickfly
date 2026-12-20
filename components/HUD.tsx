@@ -28,6 +28,15 @@ interface DiscoveryEvent {
   total: number;
 }
 
+const INITIAL_HUD: HudData = {
+  alt: 0,
+  speed: 0,
+  heading: 0,
+  throttle: 0.5,
+  dist: 0,
+  maxSpeed: 480
+};
+
 const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 function cardinal(heading: number): string {
@@ -35,21 +44,15 @@ function cardinal(heading: number): string {
 }
 
 export default function HUD({ paused }: { paused: boolean }) {
-  const [hud, setHud] = useState<HudData>({
-    alt: 0,
-    speed: 0,
-    heading: 0,
-    throttle: 0.5,
-    dist: 0,
-    maxSpeed: 480
-  });
-  const [landmark, setLandmark] = useState<LandmarkEvent | null>(null);
+  // The HUD unmounts on the main menu, so pick up where the game left off.
+  const [hud, setHud] = useState<HudData>(() => bus.last('hud', INITIAL_HUD));
+  const [landmark, setLandmark] = useState<LandmarkEvent | null>(() => bus.last('landmark', null));
   const [toast, setToast] = useState<DiscoveryEvent | null>(null);
-  const [region, setRegion] = useState<RegionInfo | null>(null);
-  const [cameraMode, setCameraMode] = useState<CameraMode>(0);
-  const [crashed, setCrashed] = useState(false);
+  const [region, setRegion] = useState<RegionInfo | null>(() => bus.last('region', null));
+  const [cameraMode, setCameraMode] = useState<CameraMode>(() => bus.last('camera', 0));
+  const [crashed, setCrashed] = useState(() => getGame()?.crashed ?? false);
   const [showHelp, setShowHelp] = useState(false);
-  const [station, setStation] = useState('Sunny Bricks');
+  const [station, setStation] = useState(() => bus.last('radio', 'Sunny Bricks'));
   const [photo, setPhoto] = useState(false);
   const [flash, setFlash] = useState(0);
 
