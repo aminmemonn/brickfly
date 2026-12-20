@@ -228,7 +228,10 @@ export class Game {
         // rather than a neighbour's.
         const s = landmarkScale(def.id);
         const offLon = (700 + 220 * s) / (PLANET_R * DEG2RAD * Math.cos(def.lat * DEG2RAD));
+        const wasCrashed = this.flight.crashed;
         this.flight.reset(def.lat, def.lon - offLon, 90, 200 + 130 * s);
+        // Quitting mid-crash leaves the plane hidden until a respawn.
+        if (wasCrashed) bus.emit('respawn');
       }
     }
     this.mode = 'playing';
@@ -247,6 +250,10 @@ export class Game {
     this.setPhotoMode(false);
     this.mode = 'menu';
     this.menuAngle = Math.atan2(this.camera.position.z, this.camera.position.x);
+  }
+
+  get crashed(): boolean {
+    return this.flight?.crashed ?? false;
   }
 
   sessionStats(): SessionStatsSnapshot {

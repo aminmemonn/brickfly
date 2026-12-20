@@ -68,6 +68,8 @@ export default function Minimap() {
       img.src = url;
       mapImg.current = img;
     };
+    discovered.current = new Set(bus.last<string[]>('collection', []));
+    pos.current = bus.last('pos', pos.current);
     const cached = getGame()?.mapUrl;
     if (cached) loadMap(cached);
     const offMap = bus.on('map', (url) => loadMap(url as string));
