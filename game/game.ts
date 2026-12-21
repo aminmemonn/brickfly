@@ -236,6 +236,9 @@ export class Game {
     }
     this.mode = 'playing';
     this.rig.beginTransition();
+    // A pinned sun is placed relative to the player, who just jumped from
+    // orbit to the plane.
+    this.sky.easeSun();
   }
 
   pause(): void {
@@ -250,6 +253,7 @@ export class Game {
     this.setPhotoMode(false);
     this.mode = 'menu';
     this.menuAngle = Math.atan2(this.camera.position.z, this.camera.position.x);
+    this.sky.easeSun();
   }
 
   get crashed(): boolean {
@@ -308,6 +312,7 @@ export class Game {
     this.sun.castShadow = preset.shadows;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
     this.audio.setEnabled(s.music, s.sfx);
+    this.sky.setTimeOfDay(s.timeOfDay, this.mode !== 'boot');
   }
 
   /* --------------------------------------------------------------- events */
