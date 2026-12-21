@@ -1,6 +1,6 @@
 'use client';
 
-import { Quality, Settings } from '@/game/settings';
+import { Quality, Settings, TIMES_OF_DAY, TimeOfDay } from '@/game/settings';
 
 interface Props {
   settings: Settings;
@@ -13,6 +13,14 @@ const QUALITIES: { id: Quality; label: string; hint: string }[] = [
   { id: 'medium', label: 'Medium', hint: 'Studs, no shadows' },
   { id: 'high', label: 'High', hint: 'Full detail + shadows' }
 ];
+
+const TIME_LABELS: Record<TimeOfDay, string> = {
+  cycle: 'Cycle',
+  dawn: 'Dawn',
+  noon: 'Noon',
+  dusk: 'Dusk',
+  night: 'Night'
+};
 
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
@@ -34,7 +42,10 @@ export default function SettingsPanel({ settings, onChange, onClose }: Props) {
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
-      <div className="glass-strong w-[min(440px,92vw)] rounded-3xl p-7" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="glass-strong max-h-[calc(100dvh-2rem)] w-[min(440px,92vw)] overflow-y-auto rounded-3xl p-5 sm:p-7"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2 className="font-display text-2xl font-extrabold tracking-tight">Settings</h2>
 
         <div className="mt-6">
@@ -52,6 +63,23 @@ export default function SettingsPanel({ settings, onChange, onClose }: Props) {
                 <div className={`text-[9px] ${settings.quality === q.id ? 'text-black/55' : 'text-white/35'}`}>
                   {q.hint}
                 </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6">
+          <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Time of day</div>
+          <div className="glass flex gap-1 rounded-2xl p-1.5">
+            {TIMES_OF_DAY.map((t) => (
+              <button
+                key={t}
+                onClick={() => onChange({ ...settings, timeOfDay: t })}
+                className={`spring min-w-0 flex-1 rounded-xl px-0.5 py-2.5 text-center text-xs font-bold ${
+                  settings.timeOfDay === t ? 'bg-white text-black' : 'text-white/60 hover:text-white'
+                }`}
+              >
+                {TIME_LABELS[t]}
               </button>
             ))}
           </div>

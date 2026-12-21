@@ -1,8 +1,20 @@
 import * as THREE from 'three';
 import { DAY_LENGTH } from './constants';
-import { clamp, lerp, smoothstep } from './util';
+import { TimeOfDay } from './settings';
+import { clamp, lerp, smoothstep, tangentBasis } from './util';
 
 const SKY_RADIUS = 36000;
+
+// Pinned sun positions. `height` is the sine of the sun's elevation at the
+// player; `side` puts it on the east (+1) or west (-1) horizon.
+const PINNED_SUN: Record<Exclude<TimeOfDay, 'cycle'>, { height: number; side: 1 | -1 }> = {
+  dawn: { height: 0.1, side: 1 },
+  noon: { height: 0.92, side: 1 },
+  dusk: { height: 0.1, side: -1 },
+  night: { height: -0.5, side: -1 }
+};
+
+const SUN_EASE_TIME = 1.6;
 
 // Fixed sky direction for the Andromeda galaxy.
 const GALAXY_DIR = new THREE.Vector3(-0.55, 0.5, -0.67).normalize();
@@ -208,6 +220,10 @@ export class Sky {
   private shooters: ShootingStar[] = [];
   private shootTimer = 3;
   private time = 4;
+  private spin = 4;
+  private timeOfDay: TimeOfDay = 'cycle';
+  private easeFrom = new THREE.Vector3();
+  private easeT = 1;
   // Photo mode: ?night pins the world to full night (stargazing, screenshots).
   private forceNight = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('night');
 
@@ -369,11 +385,47 @@ export class Sky {
     idle.mesh.visible = true;
   }
 
+  /** Pin the sun to a fixed time of day, or 'cycle' to let days pass. */
+  setTimeOfDay(t: TimeOfDay, ease: boolean): void {
+    if (t === this.timeOfDay) return;
+    this.timeOfDay = t;
+    if (ease) this.easeSun();
+  }
+
+  /** Glide from the current sun position to wherever it should be next. */
+  easeSun(): void {
+    this.easeFrom.copy(this.sunDir);
+    this.easeT = 0;
+  }
+
   update(dt: number, camPos: THREE.Vector3, playerUp: THREE.Vector3): void {
     // Nights pass faster than days so the world spends most time lit.
-    this.time += dt * (this.dayMix < 0.25 ? 2.4 : 1);
-    const angle = (this.time / DAY_LENGTH) * Math.PI * 2;
-    this.sunDir.set(Math.cos(angle), 0.22, Math.sin(angle)).normalize();
+    const rate = this.dayMix < 0.25 ? 2.4 : 1;
+    this.spin += dt * rate;
+    if (this.timeOfDay === 'cycle') {
+      this.time += dt * rate;
+      const angle = (this.time / DAY_LENGTH) * Math.PI * 2;
+      sunTarget.set(Math.cos(angle), 0.22, Math.sin(angle)).normalize();
+    } else {
+      // Pinned times sit relative to the player's own horizon. Local east
+      // spins fast right over a pole, but the sun's height (and so the light)
+      // stays put.
+      const p = PINNED_SUN[this.timeOfDay];
+      tangentBasis(playerUp, sunEast, sunNorth);
+      sunTarget
+        .copy(playerUp)
+        .multiplyScalar(p.height)
+        .addScaledVector(sunEast, p.side * Math.sqrt(1 - p.height * p.height));
+    }
+    if (this.easeT < 1) {
+      // Slerp so the sun travels across the sky dome instead of popping.
+      this.easeT = Math.min(1, this.easeT + dt / SUN_EASE_TIME);
+      sunEase.setFromUnitVectors(this.easeFrom, sunTarget);
+      sunStep.identity().slerp(sunEase, smoothstep(0, 1, this.easeT));
+      this.sunDir.copy(this.easeFrom).applyQuaternion(sunStep).normalize();
+    } else {
+      this.sunDir.copy(sunTarget);
+    }
 
     const sunUp = this.sunDir.dot(playerUp);
     this.dayMix = smoothstep(-0.14, 0.24, sunUp);
@@ -395,7 +447,7 @@ export class Sky {
     this.starsMat.opacity = starGlow;
     this.galaxyMat.opacity = starGlow * 0.9;
     const gmap = this.galaxyMat.map;
-    if (gmap) gmap.rotation = this.time * 0.02;
+    if (gmap) gmap.rotation = this.spin * 0.02;
 
     // Moon rides opposite the sun so it climbs as the sun sets.
     this.moon.position.copy(this.sunDir).multiplyScalar(-SKY_RADIUS * 0.9);
@@ -441,6 +493,11 @@ export class Sky {
 }
 
 const SUN_GOLDEN = new THREE.Color(0xff8a4a);
+const sunTarget = new THREE.Vector3();
+const sunEase = new THREE.Quaternion();
+const sunStep = new THREE.Quaternion();
+const sunEast = new THREE.Vector3();
+const sunNorth = new THREE.Vector3();
 const shootX = new THREE.Vector3();
 const shootY = new THREE.Vector3();
 const shootZ = new THREE.Vector3();
