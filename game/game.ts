@@ -7,7 +7,7 @@ import { Water } from './water';
 import { Sky } from './sky';
 import { buildClouds, updateClouds } from './clouds';
 import { BrickField } from './brickfield';
-import { BrickPlane } from './plane';
+import { BrickPlane, GearState } from './plane';
 import { Flight, Input } from './flight';
 import { CameraRig, CameraMode } from './camera';
 import { Contrail } from './contrail';
@@ -85,6 +85,7 @@ export class Game {
   private posTimer = 0;
   private regionTimer = 0;
   private lastRegion = '';
+  private lastGear: GearState = 'up';
   private fogColor = new THREE.Color(0xbfe3ff);
   private fogNear = 2600;
   private fogFar = 34000;
@@ -292,6 +293,12 @@ export class Game {
     bus.emit('photo-saved');
   }
 
+  toggleGear(): void {
+    if (this.flight.crashed) return;
+    this.plane.setGear(!this.plane.gearLeverDown);
+    this.audio.gear();
+  }
+
   setThrottle(v: number): void {
     if (this.flight) this.flight.throttle = Math.min(1, Math.max(0, v));
   }
@@ -331,6 +338,7 @@ export class Game {
 
   private onRespawn = () => {
     this.plane.group.visible = true;
+    this.plane.setGear(false, true);
     this.rig.beginTransition();
   };
 
@@ -350,6 +358,10 @@ export class Game {
     }
     if (e.code === 'Enter' && this.photoMode) {
       this.capturePhoto();
+      return;
+    }
+    if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey) {
+      if (!e.repeat) this.toggleGear();
       return;
     }
     const idx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
@@ -397,6 +409,12 @@ export class Game {
       this.syncPlane();
       this.plane.update(dt, input, this.flight.throttle);
       this.landmarks.update(this.flight.pos);
+    }
+
+    const gear = this.plane.gearState;
+    if (gear !== this.lastGear) {
+      this.lastGear = gear;
+      bus.emit('gear', gear);
     }
 
     if (this.mode !== 'menu') {

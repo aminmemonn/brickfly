@@ -6,13 +6,19 @@ const COLORS = {
   white: 0xf4f4f2,
   dark: 0x33363c,
   blue: 0x2c6bd6,
-  glass: 0x9fd6ff
+  glass: 0x9fd6ff,
+  tire: 0x1c1d21
 };
 
 const PLANE_STUD_PITCH = 1.7;
 const PLANE_BRICK_H = PLANE_STUD_PITCH / 1.6;
 const PLANE_STUD_R = (PLANE_STUD_PITCH * 0.6) / 2;
 const PLANE_STUD_H = PLANE_BRICK_H * 0.3;
+
+// Seconds for the gear to travel fully up or down.
+const GEAR_TIME = 1.1;
+
+export type GearState = 'up' | 'down' | 'moving';
 
 const matCache = new Map<number, THREE.ShaderMaterial>();
 
@@ -66,6 +72,10 @@ export class BrickPlane {
   private aileronR: THREE.Group;
   private elevator: THREE.Group;
   private rudder: THREE.Group;
+  private gear = new THREE.Group();
+  private gearLegs: THREE.Group[] = [];
+  private gearDown = false;
+  private gearT = 0;
 
   constructor() {
     const g = this.group;
@@ -106,6 +116,7 @@ export class BrickPlane {
     box(g, COLORS.blue, 3, 0.5, 1.4, 0, 1.45, 1.6);
 
     this.addStuds();
+    this.addGear();
   }
 
   private makeSurface(color: number, w: number, h: number, d: number, x: number, y: number, z: number): THREE.Group {
@@ -138,6 +149,61 @@ export class BrickPlane {
     this.group.add(studs);
   }
 
+  /**
+   * Two main legs and a tail wheel, each hinged at the top so it folds
+   * forward into the fuselage. Wheels stay above the 2.4 crash radius.
+   */
+  private addGear(): void {
+    // x, y, z of the hinge, leg length, wheel radius
+    const legs: [number, number, number, number, number][] = [
+      [-1, -0.5, -1.4, 1.4, 0.45],
+      [1, -0.5, -1.4, 1.4, 0.45],
+      [0, -0.3, 4.3, 1.4, 0.35]
+    ];
+    for (const [x, y, z, len, r] of legs) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, z);
+      box(pivot, COLORS.dark, 0.4, len, 0.4, 0, -len / 2, 0);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.5, 20), mat(COLORS.tire));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.y = -len;
+      wheel.castShadow = true;
+      wheel.receiveShadow = true;
+      pivot.add(wheel);
+      this.gear.add(pivot);
+      this.gearLegs.push(pivot);
+    }
+    this.gear.visible = false;
+    this.setGearPose();
+    this.group.add(this.gear);
+  }
+
+  private setGearPose(): void {
+    const t = this.gearT;
+    const fold = (1 - t * t * (3 - 2 * t)) * (Math.PI / 2);
+    for (const leg of this.gearLegs) leg.rotation.x = fold;
+    this.gear.visible = t > 0;
+  }
+
+  get gearState(): GearState {
+    if (this.gearT === 0 && !this.gearDown) return 'up';
+    if (this.gearT === 1 && this.gearDown) return 'down';
+    return 'moving';
+  }
+
+  get gearLeverDown(): boolean {
+    return this.gearDown;
+  }
+
+  /** Reversing mid-travel picks up from the current position. */
+  setGear(down: boolean, instant = false): void {
+    this.gearDown = down;
+    if (instant) {
+      this.gearT = down ? 1 : 0;
+      this.setGearPose();
+    }
+  }
+
   update(dt: number, input: { pitch: number; roll: number; yaw: number }, throttle: number): void {
     this.propeller.rotation.z += dt * (6 + throttle * 46);
     const ease = 1 - Math.exp(-12 * dt);
@@ -145,5 +211,12 @@ export class BrickPlane {
     this.aileronR.rotation.x += (-input.roll * 0.55 - this.aileronR.rotation.x) * ease;
     this.elevator.rotation.x += (-input.pitch * 0.5 - this.elevator.rotation.x) * ease;
     this.rudder.rotation.y += (input.yaw * 0.6 - this.rudder.rotation.y) * ease;
+
+    const target = this.gearDown ? 1 : 0;
+    if (this.gearT !== target) {
+      const step = dt / GEAR_TIME;
+      this.gearT = this.gearDown ? Math.min(1, this.gearT + step) : Math.max(0, this.gearT - step);
+      this.setGearPose();
+    }
   }
 }

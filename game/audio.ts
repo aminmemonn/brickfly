@@ -172,6 +172,14 @@ export class AudioManager {
     this.chimeNote(880, this.ctx.currentTime, 0.05);
   }
 
+  /** Low two-note thump when the gear lever moves. */
+  gear(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.chimeNote(165, t, 0.12);
+    this.chimeNote(110, t + 0.07, 0.1);
+  }
+
   crash(): void {
     if (!this.ctx || !this.sfxGain) return;
     const ctx = this.ctx;
