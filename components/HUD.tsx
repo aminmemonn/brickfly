@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { bus } from '@/game/bus';
 import { getGame } from '@/game/game';
 import { CAMERA_NAMES, CameraMode } from '@/game/camera';
+import { GearState } from '@/game/plane';
 import { LandmarkDef } from '@/game/landmark-data';
 import { RegionInfo } from '@/game/regions';
 import Minimap from './Minimap';
@@ -55,6 +56,7 @@ export default function HUD({ paused }: { paused: boolean }) {
   const [station, setStation] = useState(() => bus.last('radio', 'Sunny Bricks'));
   const [photo, setPhoto] = useState(false);
   const [flash, setFlash] = useState(0);
+  const [gear, setGear] = useState<GearState>(() => bus.last('gear', 'up'));
 
   useEffect(() => {
     const offs = [
@@ -65,6 +67,7 @@ export default function HUD({ paused }: { paused: boolean }) {
       bus.on('radio', (s) => setStation(s as string)),
       bus.on('photo', (on) => setPhoto(on as boolean)),
       bus.on('photo-saved', () => setFlash((n) => n + 1)),
+      bus.on('gear', (g) => setGear(g as GearState)),
       bus.on('crash', () => setCrashed(true)),
       bus.on('respawn', () => setCrashed(false)),
       bus.on('discovered', (d) => {
@@ -151,6 +154,20 @@ export default function HUD({ paused }: { paused: boolean }) {
 
       {/* Speed + altitude + distance + throttle slider */}
       <div className="absolute bottom-5 left-4 flex flex-col gap-2">
+        {gear !== 'up' && !crashed && (
+          <div className="glass flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Gear</span>
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className={`h-2 w-2 rounded-full ${
+                  gear === 'down' ? 'bg-emerald-400' : 'animate-pulse-soft bg-[#f7d354]'
+                }`}
+              />
+            ))}
+            <span className="text-[10px] font-bold text-white/70">{gear === 'down' ? 'DOWN' : 'MOVING'}</span>
+          </div>
+        )}
         <div className="flex items-end gap-3">
           <div className="glass rounded-2xl px-5 py-4">
             <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Speed</div>
@@ -297,6 +314,9 @@ export default function HUD({ paused }: { paused: boolean }) {
               </span>
               <span>
                 <span className="kbd">P</span> photo mode
+              </span>
+              <span>
+                <span className="kbd">G</span> landing gear
               </span>
             </div>
           </div>
