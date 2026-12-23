@@ -8,6 +8,7 @@ export interface Settings {
   music: boolean;
   sfx: boolean;
   timeOfDay: TimeOfDay;
+  reduceMotion: boolean;
 }
 
 export interface QualityPreset {
@@ -29,20 +30,39 @@ export const QUALITY_PRESETS: Record<Quality, QualityPreset> = {
 
 const KEY = 'brickfly.settings';
 
-export const DEFAULT_SETTINGS: Settings = { quality: 'high', music: true, sfx: true, timeOfDay: 'cycle' };
+export const DEFAULT_SETTINGS: Settings = {
+  quality: 'high',
+  music: true,
+  sfx: true,
+  timeOfDay: 'cycle',
+  reduceMotion: false
+};
+
+/** Defaults for this device: reduce motion starts on if the OS asks for it. */
+function deviceDefaults(): Settings {
+  let reduceMotion = DEFAULT_SETTINGS.reduceMotion;
+  try {
+    reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    /* no window during SSR */
+  }
+  return { ...DEFAULT_SETTINGS, reduceMotion };
+}
 
 export function loadSettings(): Settings {
+  const defaults = deviceDefaults();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const s: Settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-      if (!TIMES_OF_DAY.includes(s.timeOfDay)) s.timeOfDay = DEFAULT_SETTINGS.timeOfDay;
+      const s: Settings = { ...defaults, ...JSON.parse(raw) };
+      if (!TIMES_OF_DAY.includes(s.timeOfDay)) s.timeOfDay = defaults.timeOfDay;
+      if (typeof s.reduceMotion !== 'boolean') s.reduceMotion = defaults.reduceMotion;
       return s;
     }
   } catch {
     /* corrupted or unavailable storage falls back to defaults */
   }
-  return { ...DEFAULT_SETTINGS };
+  return defaults;
 }
 
 export function saveSettings(s: Settings): void {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLANET_R, MAX_SPEED } from './constants';
 import { Terrain } from './terrain';
-import { clamp, damp, lerp } from './util';
+import { clamp, damp, lerp, smoothstep } from './util';
 
 export type CameraMode = 0 | 1 | 2 | 3;
 
@@ -18,6 +18,11 @@ const qTmp = new THREE.Quaternion();
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
+/** Peak shake rotation in radians, reached at top speed. */
+const SHAKE_MAX = 0.0045;
+/** Extra degrees of FOV with the throttle pinned. */
+const FOV_KICK = 6;
+
 export class CameraRig {
   mode: CameraMode = 0;
 
@@ -30,6 +35,11 @@ export class CameraRig {
   private hasCinePos = false;
   private softStart = 0;
   private fov = 62;
+  private shake = 0;
+  private shakeT = 0;
+  private kick = 0;
+
+  reduceMotion = false;
 
   constructor(private terrain: Terrain) {}
 
@@ -57,7 +67,9 @@ export class CameraRig {
     dt: number,
     cam: THREE.PerspectiveCamera,
     plane: { pos: THREE.Vector3; quat: THREE.Quaternion },
-    speed: number
+    speed: number,
+    throttle: number,
+    calm: boolean
   ): void {
     this.softStart = Math.max(0, this.softStart - dt);
     if (!this.dragging) {
@@ -134,6 +146,23 @@ export class CameraRig {
         break;
       }
     }
+
+    // Shake and FOV kick are for the chase and cockpit views only.
+    const close = this.mode <= 1 && !this.reduceMotion;
+    const live = close && !calm;
+    this.shake = lerp(this.shake, live ? smoothstep(0.65, 1, speed / MAX_SPEED) : 0, damp(live ? 3 : 10, dt));
+    this.kick = lerp(this.kick, live ? smoothstep(0.8, 1, throttle) : 0, damp(2.5, dt));
+
+    // Every mode re-aims the camera above, so this offset never accumulates.
+    if (this.shake > 0.001) {
+      this.shakeT += dt;
+      const t = this.shakeT;
+      const a = this.shake * SHAKE_MAX;
+      // Two sines per axis at unrelated frequencies so the wobble never visibly repeats.
+      cam.rotateX(a * (Math.sin(t * 23.1) * 0.6 + Math.sin(t * 37.7 + 1.3) * 0.4));
+      cam.rotateY(a * 0.7 * (Math.sin(t * 19.3 + 0.7) * 0.6 + Math.sin(t * 41.9) * 0.4));
+    }
+    targetFov += this.kick * FOV_KICK;
 
     this.fov = lerp(this.fov, targetFov, damp(4, dt));
     if (Math.abs(cam.fov - this.fov) > 0.01) {
