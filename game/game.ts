@@ -320,6 +320,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
     this.audio.setEnabled(s.music, s.sfx);
     this.sky.setTimeOfDay(s.timeOfDay, this.mode !== 'boot');
+    this.rig.reduceMotion = s.reduceMotion;
   }
 
   /* --------------------------------------------------------------- events */
@@ -422,7 +423,8 @@ export class Game {
       // materialises where the plane is going, not where it has been.
       vTmp.copy(this.flight.pos).addScaledVector(this.flight.velocity, 0.55).normalize();
       this.field.update(dt, vTmp, this.camera.position);
-      this.rig.update(dt, this.camera, this.flight, this.flight.speed);
+      const calm = !playing || this.photoMode || this.flight.crashed;
+      this.rig.update(dt, this.camera, this.flight, this.flight.speed, this.flight.throttle, calm);
     } else {
       this.menuAngle += dt * 0.045;
       const r = PLANET_R * 2.6;

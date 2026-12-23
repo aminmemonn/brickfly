@@ -100,6 +100,16 @@ export default function SettingsPanel({ settings, onChange, onClose }: Props) {
             </div>
             <Toggle on={settings.sfx} onClick={() => onChange({ ...settings, sfx: !settings.sfx })} />
           </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-semibold">Reduce motion</div>
+              <div className="text-xs text-white/45">Turns off camera shake and boost zoom</div>
+            </div>
+            <Toggle
+              on={settings.reduceMotion}
+              onClick={() => onChange({ ...settings, reduceMotion: !settings.reduceMotion })}
+            />
+          </div>
         </div>
 
         <div className="mt-6 rounded-2xl bg-white/[0.05] p-4 text-xs leading-6 text-white/65">
