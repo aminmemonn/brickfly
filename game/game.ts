@@ -26,6 +26,7 @@ import { dirToLatLon, fileStamp, RAD2DEG, DEG2RAD } from './util';
 import { updateABSStudioLighting } from './brick-material';
 import { BrickStudPool } from './brick-stud-pool';
 import { SessionStats, SessionStatsSnapshot } from './session-stats';
+import { Spawn, spawnFromParams, shareUrl } from './share';
 
 export type GameMode = 'boot' | 'menu' | 'playing' | 'paused';
 
@@ -219,27 +220,42 @@ export class Game {
 
   start(): void {
     this.audio.init();
-    const at = new URLSearchParams(window.location.search).get('at');
-    if (at) {
-      const def = LANDMARKS.find((lm) => lm.id === at);
-      if (def) {
-        // Arrive a fixed world distance out (not degrees, which balloon at
-        // high latitudes) and high enough to clear the tallest builds. Close
-        // enough that the arrival lands inside THIS landmark's discovery zone
-        // rather than a neighbour's.
-        const s = landmarkScale(def.id);
-        const offLon = (700 + 220 * s) / (PLANET_R * DEG2RAD * Math.cos(def.lat * DEG2RAD));
-        const wasCrashed = this.flight.crashed;
-        this.flight.reset(def.lat, def.lon - offLon, 90, 200 + 130 * s);
-        // Quitting mid-crash leaves the plane hidden until a respawn.
-        if (wasCrashed) bus.emit('respawn');
-      }
+    const params = new URLSearchParams(window.location.search);
+    const spawn = this.landmarkSpawn(params.get('at')) ?? spawnFromParams(params);
+    if (spawn) {
+      const wasCrashed = this.flight.crashed;
+      this.flight.reset(spawn.lat, spawn.lon, spawn.heading, spawn.alt);
+      // Quitting mid-crash leaves the plane hidden until a respawn.
+      if (wasCrashed) bus.emit('respawn');
     }
     this.mode = 'playing';
     this.rig.beginTransition();
     // A pinned sun is placed relative to the player, who just jumped from
     // orbit to the plane.
     this.sky.easeSun();
+  }
+
+  private landmarkSpawn(id: string | null): Spawn | null {
+    const def = id ? LANDMARKS.find((lm) => lm.id === id) : undefined;
+    if (!def) return null;
+    // Arrive a fixed world distance out (not degrees, which balloon at
+    // high latitudes) and high enough to clear the tallest builds. Close
+    // enough that the arrival lands inside THIS landmark's discovery zone
+    // rather than a neighbour's.
+    const s = landmarkScale(def.id);
+    const offLon = (700 + 220 * s) / (PLANET_R * DEG2RAD * Math.cos(def.lat * DEG2RAD));
+    return { lat: def.lat, lon: def.lon - offLon, heading: 90, alt: 200 + 130 * s };
+  }
+
+  /** Link that spawns someone else at the plane's current spot and heading. */
+  shareLink(): string {
+    const { lat, lon } = dirToLatLon(vTmp.copy(this.flight.pos).normalize());
+    return shareUrl(`${window.location.origin}${window.location.pathname}`, {
+      lat: lat * RAD2DEG,
+      lon: lon * RAD2DEG,
+      heading: this.flight.heading,
+      alt: this.flight.altitude
+    });
   }
 
   pause(): void {

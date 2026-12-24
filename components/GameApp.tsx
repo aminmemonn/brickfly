@@ -19,6 +19,9 @@ export default function GameApp() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [showSettings, setShowSettings] = useState(false);
   const [discovered, setDiscovered] = useState<string[]>([]);
+  const [copied, setCopied] = useState(false);
+  // Shown when the clipboard is unavailable so the link can be copied by hand.
+  const [manualUrl, setManualUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setSettings(loadSettings());
@@ -73,8 +76,43 @@ export default function GameApp() {
 
   const click = useCallback(() => getGame()?.uiClick(), []);
 
+  // Bumped on each copy and phase change so a copy that settles late is ignored.
+  const shareReq = useRef(0);
+
+  useEffect(() => {
+    shareReq.current++;
+    setCopied(false);
+    setManualUrl(null);
+  }, [phase]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+
+  const copyShareLink = useCallback(() => {
+    const url = getGame()?.shareLink();
+    if (!url) return;
+    const req = ++shareReq.current;
+    const fallback = () => {
+      if (req === shareReq.current) setManualUrl(url);
+    };
+    if (!navigator.clipboard) {
+      fallback();
+      return;
+    }
+    navigator.clipboard.writeText(url).then(() => {
+      if (req !== shareReq.current) return;
+      setManualUrl(null);
+      setCopied(true);
+    }, fallback);
+  }, []);
+
   // The flight sim doesn't advance while paused, so this snapshot can't go stale.
   const stats = phase === 'paused' ? getGame()?.sessionStats() : null;
+  // Paused mid-crash, the plane is sitting in the wreck: nothing worth sharing.
+  const canShare = phase === 'paused' && !getGame()?.crashed;
   const km = (stats?.distance ?? 0) / 1000;
 
   return (
@@ -133,6 +171,27 @@ export default function GameApp() {
               >
                 Settings
               </button>
+              {canShare && (
+                <button
+                  onClick={() => {
+                    click();
+                    copyShareLink();
+                  }}
+                  className="spring glass rounded-2xl px-6 py-3.5 text-sm font-semibold hover:scale-[1.03] active:scale-95"
+                >
+                  {copied ? 'Link copied' : manualUrl ? 'Copy the link below' : 'Share Location'}
+                </button>
+              )}
+              {canShare && manualUrl && (
+                <input
+                  readOnly
+                  value={manualUrl}
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  aria-label="Share link"
+                  className="glass w-full rounded-xl px-3 py-2 text-[11px] text-white/80 outline-none"
+                />
+              )}
               <button
                 onClick={() => {
                   click();
