@@ -8,6 +8,7 @@ import { GearState } from '@/game/plane';
 import { LandmarkDef } from '@/game/landmark-data';
 import { RegionInfo } from '@/game/regions';
 import Minimap from './Minimap';
+import TouchStick from './TouchStick';
 
 interface HudData {
   alt: number;
@@ -44,7 +45,9 @@ function cardinal(heading: number): string {
   return CARDINALS[Math.round(heading / 45) % 8];
 }
 
-export default function HUD({ paused }: { paused: boolean }) {
+const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches;
+
+export default function HUD({ paused, onPause }: { paused: boolean; onPause: () => void }) {
   // The HUD unmounts on the main menu, so pick up where the game left off.
   const [hud, setHud] = useState<HudData>(() => bus.last('hud', INITIAL_HUD));
   const [landmark, setLandmark] = useState<LandmarkEvent | null>(() => bus.last('landmark', null));
@@ -57,6 +60,7 @@ export default function HUD({ paused }: { paused: boolean }) {
   const [photo, setPhoto] = useState(false);
   const [flash, setFlash] = useState(0);
   const [gear, setGear] = useState<GearState>(() => bus.last('gear', 'up'));
+  const [touch] = useState(isTouchDevice);
 
   useEffect(() => {
     const offs = [
@@ -228,13 +232,32 @@ export default function HUD({ paused }: { paused: boolean }) {
             </button>
           ))}
         </div>
-        <button
-          onClick={() => setShowHelp((v) => !v)}
-          className="spring glass rounded-2xl px-3.5 py-3 text-[11px] font-bold text-white/60 hover:text-white"
-        >
-          H
-        </button>
+        {/* Help only lists keys, so touch gets a pause button in its place */}
+        {!touch && (
+          <button
+            onClick={() => setShowHelp((v) => !v)}
+            className="spring glass rounded-2xl px-3.5 py-3 text-[11px] font-bold text-white/60 hover:text-white"
+          >
+            H
+          </button>
+        )}
+        {touch && !paused && (
+          <button
+            onClick={onPause}
+            aria-label="Pause"
+            className="spring glass rounded-2xl px-3.5 py-3 text-[11px] font-bold text-white/60 hover:text-white"
+          >
+            II
+          </button>
+        )}
       </div>
+
+      {/* Touch stick: pitch and roll. Throttle uses the slider. */}
+      {touch && !paused && !crashed && (
+        <div className="absolute bottom-20 right-4 portrait:bottom-56">
+          <TouchStick />
+        </div>
+      )}
 
       {/* Landmark card */}
       {landmark && (

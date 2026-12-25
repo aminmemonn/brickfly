@@ -58,6 +58,11 @@ export default function GameApp() {
     setPhase('playing');
   }, []);
 
+  const pause = useCallback(() => {
+    getGame()?.pause();
+    setPhase((p) => (p === 'playing' ? 'paused' : p));
+  }, []);
+
   const resume = useCallback(() => {
     getGame()?.resume();
     setPhase('playing');
@@ -119,7 +124,7 @@ export default function GameApp() {
     <div className="fixed inset-0 overflow-hidden bg-[#06090f]">
       <canvas ref={canvasRef} className="fixed inset-0 h-full w-full" />
 
-      {(phase === 'playing' || phase === 'paused') && <HUD paused={phase === 'paused'} />}
+      {(phase === 'playing' || phase === 'paused') && <HUD paused={phase === 'paused'} onPause={pause} />}
 
       {phase === 'menu' && (
         <MainMenu
