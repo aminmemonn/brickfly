@@ -20,7 +20,14 @@ function dz(v: number): number {
 
 export class Input {
   private keys = new Set<string>();
+  private stick = { x: 0, y: 0 };
   readonly state: ControlInput = { pitch: 0, roll: 0, yaw: 0, throttleDelta: 0, throttleAbsolute: null };
+
+  /** On-screen stick, -1..1 on each axis with screen-down as +y. */
+  setStick(x: number, y: number): void {
+    this.stick.x = clamp(x, -1, 1);
+    this.stick.y = clamp(y, -1, 1);
+  }
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -53,6 +60,12 @@ export class Input {
     s.yaw = (k.has('KeyQ') ? 1 : 0) - (k.has('KeyE') ? 1 : 0);
     s.throttleDelta = (k.has('Space') ? 1 : 0) - (k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0);
     s.throttleAbsolute = null;
+
+    // Same convention as the gamepad: push up for nose up.
+    const stickRoll = dz(this.stick.x);
+    const stickPitch = dz(-this.stick.y);
+    if (stickRoll !== 0) s.roll = stickRoll;
+    if (stickPitch !== 0) s.pitch = stickPitch;
 
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = pads && pads[0];

@@ -94,7 +94,7 @@ export class Game {
   private raf = 0;
   private disposed = false;
 
-  private dragging = false;
+  private dragPointer: number | null = null;
   private photoMode = false;
   private lastPointer = { x: 0, y: 0 };
 
@@ -144,6 +144,7 @@ export class Game {
     canvas.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerUp);
   }
 
   async build(): Promise<void> {
@@ -315,6 +316,10 @@ export class Game {
     this.audio.gear();
   }
 
+  setStick(x: number, y: number): void {
+    this.input.setStick(x, y);
+  }
+
   setThrottle(v: number): void {
     if (this.flight) this.flight.throttle = Math.min(1, Math.max(0, v));
   }
@@ -385,20 +390,25 @@ export class Game {
     if (idx >= 0) this.setCameraMode(idx as CameraMode);
   };
 
+  // Only the finger that started the drag moves the camera, so a thumb on the
+  // touch stick doesn't fight it. A primary pointer means nothing else is down,
+  // so it takes over from a drag whose pointerup never arrived.
   private handlePointerDown = (e: PointerEvent) => {
     if (this.mode !== 'playing' || e.button !== 0) return;
-    this.dragging = true;
+    if (this.dragPointer !== null && !e.isPrimary) return;
+    this.dragPointer = e.pointerId;
     this.lastPointer = { x: e.clientX, y: e.clientY };
   };
 
   private handlePointerMove = (e: PointerEvent) => {
-    if (!this.dragging) return;
+    if (e.pointerId !== this.dragPointer) return;
     this.rig.drag(e.clientX - this.lastPointer.x, e.clientY - this.lastPointer.y);
     this.lastPointer = { x: e.clientX, y: e.clientY };
   };
 
-  private handlePointerUp = () => {
-    this.dragging = false;
+  private handlePointerUp = (e: PointerEvent) => {
+    if (e.pointerId !== this.dragPointer) return;
+    this.dragPointer = null;
     this.rig?.endDrag();
   };
 
@@ -584,8 +594,10 @@ export class Game {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKey);
+    this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerUp);
     this.input.detach();
     this.audio.dispose();
     this.renderer.dispose();
