@@ -36,7 +36,12 @@ export default function GameApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape') return;
+      if (e.code !== 'Escape' || e.repeat) return;
+      // Back out of Settings first, so Esc never resumes the flight behind it.
+      if (showSettings) {
+        setShowSettings(false);
+        return;
+      }
       setPhase((p) => {
         if (p === 'playing') {
           getGame()?.pause();
@@ -51,7 +56,7 @@ export default function GameApp() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [showSettings]);
 
   const play = useCallback(() => {
     getGame()?.start();
