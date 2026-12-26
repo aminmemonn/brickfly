@@ -125,6 +125,7 @@ export default function SettingsPanel({ settings, onChange, onClose }: Props) {
         >
           Done
         </button>
+        <p className="mt-3 text-center text-[11px] text-white/35">Press Esc to close</p>
       </div>
     </div>
   );
