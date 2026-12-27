@@ -74,10 +74,7 @@ export default function HUD({ paused, onPause }: { paused: boolean; onPause: () 
       bus.on('gear', (g) => setGear(g as GearState)),
       bus.on('crash', () => setCrashed(true)),
       bus.on('respawn', () => setCrashed(false)),
-      bus.on('discovered', (d) => {
-        setToast(d as DiscoveryEvent);
-        window.setTimeout(() => setToast(null), 4000);
-      })
+      bus.on('discovered', (d) => setToast(d as DiscoveryEvent))
     ];
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'KeyH') setShowHelp((v) => !v);
@@ -88,6 +85,13 @@ export default function HUD({ paused, onPause }: { paused: boolean; onPause: () 
       window.removeEventListener('keydown', onKey);
     };
   }, []);
+
+  // Only count down while the toast is on screen.
+  useEffect(() => {
+    if (!toast || paused || photo) return;
+    const t = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [toast, paused, photo]);
 
   // Compass ribbon marks within ±52° of the current heading
   const marks: { deg: number; offset: number }[] = [];
@@ -279,7 +283,7 @@ export default function HUD({ paused, onPause }: { paused: boolean; onPause: () 
 
       {/* Discovery toast */}
       {toast && (
-        <div className="animate-toast-in absolute left-1/2 top-24 -translate-x-1/2">
+        <div key={toast.def.id} className="animate-toast-in absolute left-1/2 top-24 -translate-x-1/2">
           <div className="glass-strong flex items-center gap-3 rounded-2xl px-5 py-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f7d354] text-sm font-black text-black">
               ★
