@@ -34,7 +34,8 @@ export class AudioManager {
 
   init(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      // iOS can leave it 'interrupted' after a call or app switch, not just 'suspended'.
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
       return;
     }
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -115,6 +116,23 @@ export class AudioManager {
     this.windFilter.connect(this.windLevel);
     this.windLevel.connect(this.sfxGain!);
     this.windSource.start();
+  }
+
+  /**
+   * Hidden tabs stop the render loop, so setFlight never gets the chance to
+   * quiet the engine. Cut it here and freeze the whole context until we're back.
+   */
+  setHidden(hidden: boolean): void {
+    if (!this.ctx || !this.engineLevel || !this.windLevel) return;
+    if (hidden) {
+      const t = this.ctx.currentTime;
+      this.engineLevel.gain.cancelScheduledValues(t).setValueAtTime(0, t);
+      this.windLevel.gain.cancelScheduledValues(t).setValueAtTime(0, t);
+      this.ctx.suspend().catch(() => {});
+    } else {
+      // Not gated on state: a quick hide/show can land before suspend() settles.
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   setFlight(throttle: number, speed: number, paused: boolean): void {
@@ -219,7 +237,9 @@ export class AudioManager {
     if (!this.ctx || this.musicTimer !== null) return;
     const ARP = [261.63, 329.63, 392.0, 440.0, 523.25, 440.0, 392.0, 329.63];
     const step = () => {
-      if (!this.ctx || this.station === 0) return;
+      // A suspended context's clock is frozen, so notes queued now would all
+      // land on the same instant and play as one burst on resume.
+      if (!this.ctx || this.ctx.state !== 'running' || this.station === 0) return;
       const t = this.ctx.currentTime + 0.08;
       this.beat++;
       if (this.station === 1) {
