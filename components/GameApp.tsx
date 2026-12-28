@@ -68,6 +68,16 @@ export default function GameApp() {
     setPhase((p) => (p === 'playing' ? 'paused' : p));
   }, []);
 
+  // A hidden tab freezes the flight mid-air, so come back to the pause menu
+  // rather than a plane that's already moving again.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [pause]);
+
   const resume = useCallback(() => {
     getGame()?.resume();
     setPhase('playing');

@@ -145,6 +145,7 @@ export class Game {
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
     window.addEventListener('pointercancel', this.handlePointerUp);
+    document.addEventListener('visibilitychange', this.handleVisibility);
   }
 
   async build(): Promise<void> {
@@ -370,6 +371,10 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  };
+
+  private handleVisibility = () => {
+    this.audio.setHidden(document.hidden);
   };
 
   private handleKey = (e: KeyboardEvent) => {
@@ -598,6 +603,7 @@ export class Game {
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);
+    document.removeEventListener('visibilitychange', this.handleVisibility);
     this.input.detach();
     this.audio.dispose();
     this.renderer.dispose();
