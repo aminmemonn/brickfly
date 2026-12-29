@@ -21,6 +21,11 @@ export function damp(rate: number, dt: number): number {
   return 1 - Math.exp(-rate * dt);
 }
 
+/** A deliberate press: not auto-repeat, and not part of a browser shortcut like Cmd+P. */
+export function isFreshPress(e: KeyboardEvent): boolean {
+  return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
+
 export function hash2(i: number, j: number): number {
   const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
   return s - Math.floor(s);

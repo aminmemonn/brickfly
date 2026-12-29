@@ -7,6 +7,7 @@ import { CAMERA_NAMES, CameraMode } from '@/game/camera';
 import { GearState } from '@/game/plane';
 import { LandmarkDef } from '@/game/landmark-data';
 import { RegionInfo } from '@/game/regions';
+import { isFreshPress } from '@/game/util';
 import Minimap from './Minimap';
 import TouchStick from './TouchStick';
 
@@ -77,7 +78,7 @@ export default function HUD({ paused, onPause }: { paused: boolean; onPause: () 
       bus.on('discovered', (d) => setToast(d as DiscoveryEvent))
     ];
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'KeyH') setShowHelp((v) => !v);
+      if (e.code === 'KeyH' && isFreshPress(e)) setShowHelp((v) => !v);
     };
     window.addEventListener('keydown', onKey);
     return () => {
