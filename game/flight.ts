@@ -31,11 +31,16 @@ export class Input {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    // Browser shortcuts shouldn't steer. On macOS they'd also latch: no keyup
+    // arrives for a key released while Cmd is held, so Cmd+A kept rolling left.
+    if (e.metaKey || e.ctrlKey) return;
     this.keys.add(e.code);
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
-    this.keys.delete(e.code);
+    // Anything let go during a Cmd chord never got its keyup, so start clean.
+    if (e.key === 'Meta') this.keys.clear();
+    else this.keys.delete(e.code);
   };
 
   private onBlur = () => this.keys.clear();

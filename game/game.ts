@@ -22,7 +22,7 @@ import { regionAt } from './regions';
 import { LANDMARKS, LandmarkDef } from './landmark-data';
 import { buildSettlements } from './settlements';
 import { Settings, QUALITY_PRESETS, loadSettings } from './settings';
-import { dirToLatLon, fileStamp, RAD2DEG, DEG2RAD } from './util';
+import { dirToLatLon, fileStamp, isFreshPress, RAD2DEG, DEG2RAD } from './util';
 import { updateABSStudioLighting } from './brick-material';
 import { BrickStudPool } from './brick-stud-pool';
 import { SessionStats, SessionStatsSnapshot } from './session-stats';
@@ -377,8 +377,10 @@ export class Game {
     this.audio.setHidden(document.hidden);
   };
 
+  // One action per physical press (a held Enter saved a PNG per auto-repeat),
+  // and Cmd+P should print, not toggle photo mode.
   private handleKey = (e: KeyboardEvent) => {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || !isFreshPress(e)) return;
     if (e.code === 'KeyP') {
       this.setPhotoMode(!this.photoMode);
       return;
@@ -387,8 +389,8 @@ export class Game {
       this.capturePhoto();
       return;
     }
-    if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey) {
-      if (!e.repeat) this.toggleGear();
+    if (e.code === 'KeyG') {
+      this.toggleGear();
       return;
     }
     const idx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
