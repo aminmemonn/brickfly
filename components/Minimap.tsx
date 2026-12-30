@@ -7,6 +7,7 @@ import { LANDMARKS } from '@/game/landmark-data';
 
 const W = 224;
 const H = 112;
+const MAX_DPR = 3;
 
 export default function Minimap() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -20,6 +21,17 @@ export default function Minimap() {
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+
+      // Back the canvas with device pixels so it stays sharp on hi-DPI screens.
+      // Re-checked on every draw to follow zoom and monitor changes.
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      const bw = Math.round(W * dpr);
+      const bh = Math.round(H * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
+      ctx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
 
       ctx.clearRect(0, 0, W, H);
       if (mapImg.current?.complete) {
@@ -91,7 +103,7 @@ export default function Minimap() {
 
   return (
     <div className="glass overflow-hidden rounded-2xl p-1.5">
-      <canvas ref={canvasRef} width={W} height={H} className="rounded-xl" style={{ width: W, height: H }} />
+      <canvas ref={canvasRef} className="rounded-xl" style={{ width: W, height: H }} />
     </div>
   );
 }
