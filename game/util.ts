@@ -26,6 +26,28 @@ export function isFreshPress(e: KeyboardEvent): boolean {
   return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey;
 }
 
+/**
+ * Calls `fn` whenever devicePixelRatio changes (browser zoom, or dragging the
+ * window onto a screen with different density). A resolution query only
+ * matches one ratio, so it is re-armed for the new value after each change.
+ */
+export function onPixelRatioChange(fn: () => void): () => void {
+  // Safari before 14 only has the old addListener API; keep the startup ratio there.
+  if (!('addEventListener' in MediaQueryList.prototype)) return () => {};
+  let mq: MediaQueryList | null = null;
+  const arm = () => {
+    mq?.removeEventListener('change', handle);
+    mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    mq.addEventListener('change', handle);
+  };
+  const handle = () => {
+    arm();
+    fn();
+  };
+  arm();
+  return () => mq?.removeEventListener('change', handle);
+}
+
 export function hash2(i: number, j: number): number {
   const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
   return s - Math.floor(s);

@@ -22,7 +22,7 @@ import { regionAt } from './regions';
 import { LANDMARKS, LandmarkDef } from './landmark-data';
 import { buildSettlements } from './settlements';
 import { Settings, QUALITY_PRESETS, loadSettings } from './settings';
-import { dirToLatLon, fileStamp, isFreshPress, RAD2DEG, DEG2RAD } from './util';
+import { dirToLatLon, fileStamp, isFreshPress, onPixelRatioChange, RAD2DEG, DEG2RAD } from './util';
 import { updateABSStudioLighting } from './brick-material';
 import { BrickStudPool } from './brick-stud-pool';
 import { SessionStats, SessionStatsSnapshot } from './session-stats';
@@ -93,6 +93,7 @@ export class Game {
   private menuAngle = 0;
   private raf = 0;
   private disposed = false;
+  private stopPixelRatioWatch: () => void;
 
   private dragPointer: number | null = null;
   private photoMode = false;
@@ -146,6 +147,7 @@ export class Game {
     window.addEventListener('pointerup', this.handlePointerUp);
     window.addEventListener('pointercancel', this.handlePointerUp);
     document.addEventListener('visibilitychange', this.handleVisibility);
+    this.stopPixelRatioWatch = onPixelRatioChange(this.applyPixelRatio);
   }
 
   async build(): Promise<void> {
@@ -339,7 +341,7 @@ export class Game {
     this.field.setShadows(preset.shadows);
     this.studPool.setEnabled(preset.studs);
     this.sun.castShadow = preset.shadows;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
+    this.applyPixelRatio();
     this.audio.setEnabled(s.music, s.sfx);
     this.sky.setTimeOfDay(s.timeOfDay, this.mode !== 'boot');
     this.rig.reduceMotion = s.reduceMotion;
@@ -371,6 +373,12 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  };
+
+  // setPixelRatio resizes the drawing buffer to match, so no setSize is needed.
+  private applyPixelRatio = () => {
+    const { maxDpr } = QUALITY_PRESETS[this.settings.quality];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   };
 
   private handleVisibility = () => {
@@ -606,6 +614,7 @@ export class Game {
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);
     document.removeEventListener('visibilitychange', this.handleVisibility);
+    this.stopPixelRatioWatch();
     this.input.detach();
     this.audio.dispose();
     this.renderer.dispose();
