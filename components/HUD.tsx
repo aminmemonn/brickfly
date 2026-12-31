@@ -77,15 +77,19 @@ export default function HUD({ paused, onPause }: { paused: boolean; onPause: () 
       bus.on('respawn', () => setCrashed(false)),
       bus.on('discovered', (d) => setToast(d as DiscoveryEvent))
     ];
+    return () => offs.forEach((off) => off());
+  }, []);
+
+  // Help is covered by the pause menu and hidden in photo mode, so H shouldn't
+  // flip it there and have it pop up on the way back.
+  useEffect(() => {
+    if (paused || photo) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'KeyH' && isFreshPress(e)) setShowHelp((v) => !v);
     };
     window.addEventListener('keydown', onKey);
-    return () => {
-      offs.forEach((off) => off());
-      window.removeEventListener('keydown', onKey);
-    };
-  }, []);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [paused, photo]);
 
   // Only count down while the toast is on screen.
   useEffect(() => {
