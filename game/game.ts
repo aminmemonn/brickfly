@@ -263,7 +263,11 @@ export class Game {
   }
 
   pause(): void {
-    if (this.mode === 'playing') this.mode = 'paused';
+    if (this.mode !== 'playing') return;
+    this.mode = 'paused';
+    // The rig keeps updating while paused, so a drag still in progress would
+    // swing the camera behind the pause menu.
+    this.endDrag();
   }
 
   resume(): void {
@@ -422,10 +426,13 @@ export class Game {
   };
 
   private handlePointerUp = (e: PointerEvent) => {
-    if (e.pointerId !== this.dragPointer) return;
+    if (e.pointerId === this.dragPointer) this.endDrag();
+  };
+
+  private endDrag(): void {
     this.dragPointer = null;
     this.rig?.endDrag();
-  };
+  }
 
   /* ----------------------------------------------------------------- loop */
 
