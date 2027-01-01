@@ -28,6 +28,8 @@ export const QUALITY_PRESETS: Record<Quality, QualityPreset> = {
   high: { fieldN: 44, farN: 50, studs: true, shadows: true, maxDpr: 2 }
 };
 
+const QUALITIES = Object.keys(QUALITY_PRESETS) as Quality[];
+
 const KEY = 'brickfly.settings';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,7 +57,11 @@ export function loadSettings(): Settings {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s: Settings = { ...defaults, ...JSON.parse(raw) };
+      // An unknown quality has no preset and would hang the loader.
+      if (!QUALITIES.includes(s.quality)) s.quality = defaults.quality;
       if (!TIMES_OF_DAY.includes(s.timeOfDay)) s.timeOfDay = defaults.timeOfDay;
+      if (typeof s.music !== 'boolean') s.music = defaults.music;
+      if (typeof s.sfx !== 'boolean') s.sfx = defaults.sfx;
       if (typeof s.reduceMotion !== 'boolean') s.reduceMotion = defaults.reduceMotion;
       return s;
     }
