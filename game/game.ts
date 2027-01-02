@@ -97,6 +97,7 @@ export class Game {
 
   private dragPointer: number | null = null;
   private photoMode = false;
+  private linkSpawnUsed = false;
   private lastPointer = { x: 0, y: 0 };
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -224,19 +225,23 @@ export class Game {
 
   start(): void {
     this.audio.init();
-    const params = new URLSearchParams(window.location.search);
-    const spawn = this.landmarkSpawn(params.get('at')) ?? spawnFromParams(params);
-    if (spawn) {
-      const wasCrashed = this.flight.crashed;
-      this.flight.reset(spawn.lat, spawn.lon, spawn.heading, spawn.alt);
-      // Quitting mid-crash leaves the plane hidden until a respawn.
-      if (wasCrashed) bus.emit('respawn');
+    // A link only places the first takeoff. Coming back from the main menu
+    // carries on from where the plane was, just as it does without a link.
+    if (!this.linkSpawnUsed) {
+      this.linkSpawnUsed = true;
+      const spawn = this.linkSpawn();
+      if (spawn) this.flight.reset(spawn.lat, spawn.lon, spawn.heading, spawn.alt);
     }
     this.mode = 'playing';
     this.rig.beginTransition();
     // A pinned sun is placed relative to the player, who just jumped from
     // orbit to the plane.
     this.sky.easeSun();
+  }
+
+  private linkSpawn(): Spawn | null {
+    const params = new URLSearchParams(window.location.search);
+    return this.landmarkSpawn(params.get('at')) ?? spawnFromParams(params);
   }
 
   private landmarkSpawn(id: string | null): Spawn | null {
